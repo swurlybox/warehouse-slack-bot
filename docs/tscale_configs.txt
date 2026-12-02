@@ -1,0 +1,63 @@
+Tailscale Console Dashboard: https://console.tailscale.com/
+
+
+Starting up Tailscale on a device:
+
+	- tailscale up
+
+	May prompt you to log in to your tailscale account.
+
+
+Restarting tailscale funnel:
+
+	- tailscale funnel <port>
+
+	Activate the funnel and pipe web traffic from a generated URL to an application listening on
+	the given port number.
+
+	e.g. tailscale funnel 3000
+
+
+For external services talking to the print server exposed via the funnel:
+
+	- An Authorization Header Bearer Token will be needed in order to authenticate with the print server.
+
+	- FORMAT:
+		GET or POST request
+		Content-Type: "application/json"
+		Authorization: Bearer <Token>
+
+
+Warehouse Slack bot configuration:
+
+	Slack API Application Dashboard: https://api.slack.com/apps/
+
+	Two tokens in the Slack Bot .env required to set up the application:
+
+	SLACK_BOT_TOKEN: Settings / Install App / Bot-User Tokens
+	SLACK_APP_TOKEN: Settings / Basic Information / App-Level Tokens
+
+	Slack Bot talks to the print server, so the Slack bot will need the API key in order
+	to authorize on every request. Requests to the print server can be found in the 
+	print_service.js file of the Slack Bot repository.
+
+	AUTHORIZED_USER_IDS: A Comma separated list that controls who in the Slack organization
+		the Bot will listen to.
+
+		Slack User ID: Can be found by navigating to a Slack Member profile and looking
+			for a Copy Member ID option. May be found in a 3 dots button widget.
+
+Slack Bot Bring-up:
+
+	Both the print server, slack bot, (and optionally the funnel) need to be started
+		in order to get the application working.
+
+	Both Print Server and Slack bot can be started up with a:
+
+		npm start
+	
+	command in their respective directories.
+
+	tailscale funnel 3000
+
+	to expose the print server to external services via an auto-generated tailscale URL.
