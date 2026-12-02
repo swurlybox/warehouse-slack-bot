@@ -26,6 +26,8 @@ The purpose of the Slack Bot is to receive the user's message from Slack, match 
 - An **outbound WebSocket connection** is established from the Slack Bot to the Slack servers, allowing the bot to receive requests from Slack users. Because the bot initiates this handshake, it doesn't need to expose any IP addresses or ports — this isolates the bot from the public internet and ensures it only accepts communication from Slack users in the installed organization.
 - The Slack Bot communicates with a cloud LLM hosted by Anthropic for intent parsing. We opted for **LLM-based intent parsing over rule-based parsing**: rule-based parsing requires users to phrase requests in a strict format, whereas an LLM can determine intent from a natural-language request given a list of supported tools/functions. Since intent parsing isn't a complex task, we use the cheapest/most efficient model available — currently **Claude Haiku 4.5**.
 - If no intent is matched, an error response is sent back to the user. If a valid intent is found, the Slack Bot hits the corresponding endpoint on the Print Server. It may first need to fetch data from Airtable (such as SKU number and label quantity) and format that into the request body — the Print Server's print routes expect SKUs and label quantities as input, matching what the Print Automation Script itself expects.
+- Airtable failures surfaced to Slack are rewritten into plain language rather than shown raw — a network failure drops the request URL, and an older/differently-structured shipment table (missing a field newer ones have) reads as "this shipment was set up differently," not a raw schema error.
+- Resolving a shipment reference (e.g. "sept 10") to a real Airtable table isn't just exact-token matching: an LLM fuzzy-match fallback catches near-misses, and if a reference still matches more than one table, the bot auto-picks the most recently created one and tells the user it did so rather than asking them to disambiguate.
 
 ### Print Server
 
@@ -62,11 +64,17 @@ Typical workflow:
 - `test print remaining labels for the [shipment name] shipment`
 - `print sku(s) [SKU, SKU, ...] from the [shipment name] shipment`
 - `test print sku(s) [SKU, SKU, ...] from the [shipment name] shipment`
+- `print the [product description] from the [shipment name] shipment`
+- `test print the [product description] from the [shipment name] shipment`
 - `check status of the [shipment name] shipment`
 - `check status of all shipments`
 - `help`
 
 The `sku(s)` commands above also accept an optional per-SKU print quantity, e.g. *"print 5 of SKU X"* or *"SKU X x3"*. This overrides Airtable's own expected label count for that SKU — there's no cap on the requested number, but the confirmation message flags it as overridden (the same way it already flags a SKU that's already printed or not checked in) so nothing prints without the override being visibly confirmed first. Leave the quantity out and the SKU's normal Airtable count is used, same as before.
+
+The product-description commands let a user print without knowing the exact SKU, e.g. *"print the kikkoman soy sauce from the sept 10 shipment"*. The bot ranks the shipment's products against the description via LLM and shows a numbered list — with a product photo next to each candidate when one's available in Airtable — and the user picks one (or several, comma-separated) by number before anything prints. Unlike every other print command, naming a shipment is optional here: leave it out (e.g. *"print the kikkoman soy sauce"*) and the bot defaults to whichever shipment table was most recently created, instead of asking which shipment was meant.
+
+The `check status` commands now paginate a single shipment's results and show each SKU's product photo and name alongside its quantity, and call out "not checked in" SKUs as their own bucket, separate from "still needs printing" — a SKU can be checked in but unprinted, or not checked in at all, and the two now read differently in both the single-shipment and all-shipments views.
 
 ---
 
